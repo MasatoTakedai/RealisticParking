@@ -44,15 +44,6 @@ namespace RealisticParking
             }
         }
 
-        public struct MoneyTransfer
-        {
-            public Entity m_Payer;
-
-            public Entity m_Recipient;
-
-            public int m_Amount;
-        }
-
         [BurstCompile]
         private struct TransferMoneyJob : IJob
         {

@@ -20,6 +20,7 @@ using Unity.Burst.Intrinsics;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Game.Economy;
 
 namespace RealisticParking
 {
@@ -44,7 +45,7 @@ namespace RealisticParking
                 m_CommandBuffer.AddComponent<CarParked>(jobIndex, entity);
         }
 
-        // return vanilla limit of 4000 if disabled
+        // return vanilla limit of 40000 if disabled
         private int GetRerouteLimit() 
         {
             if (enableRerouteLimit)
@@ -209,7 +210,7 @@ namespace RealisticParking
 
         public NativeQueue<SetupQueueItem>.ParallelWriter m_PathfindQueue;
 
-        public NativeQueue<NewPersonalCarAISystem.MoneyTransfer>.ParallelWriter m_MoneyTransferQueue;
+        public NativeQueue<MoneyTransfer>.ParallelWriter m_MoneyTransferQueue;
 
         public NativeQueue<ServiceFeeSystem.FeeEvent>.ParallelWriter m_FeeQueue;
 
@@ -634,7 +635,7 @@ namespace RealisticParking
                     if (m_HouseholdMemberData.HasComponent(resident.m_Citizen))
                     {
                         HouseholdMember householdMember = m_HouseholdMemberData[resident.m_Citizen];
-                        m_MoneyTransferQueue.Enqueue(new NewPersonalCarAISystem.MoneyTransfer
+                        m_MoneyTransferQueue.Enqueue(new MoneyTransfer
                         {
                             m_Payer = householdMember.m_Household,
                             m_Recipient = m_City,
@@ -732,6 +733,7 @@ namespace RealisticParking
                 pathfindParameters.m_ParkingDelta = currentLane.m_CurvePosition.z;
                 pathfindParameters.m_ParkingSize = VehicleUtils.GetParkingSize(entity, ref m_PrefabRefData, ref m_PrefabObjectGeometryData);
                 pathfindParameters.m_TaxiIgnoredRules = VehicleUtils.GetIgnoredPathfindRulesTaxiDefaults();
+                pathfindParameters.m_VehicleTypes = CarTypes.PersonalCar;
                 parameters = pathfindParameters;
                 SetupQueueTarget setupQueueTarget = default(SetupQueueTarget);
                 setupQueueTarget.m_Type = SetupTargetType.CurrentLocation;
@@ -817,6 +819,7 @@ namespace RealisticParking
                 pathfindParameters.m_ParkingTarget = VehicleUtils.GetParkingSource(entity, currentLane, ref m_ParkingLaneData, ref m_ConnectionLaneData);
                 pathfindParameters.m_ParkingDelta = currentLane.m_CurvePosition.z;
                 pathfindParameters.m_IgnoredRules = VehicleUtils.GetIgnoredPathfindRules(carData);
+                pathfindParameters.m_VehicleTypes = CarTypes.PersonalCar;
                 parameters = pathfindParameters;
                 SetupQueueTarget setupQueueTarget = default(SetupQueueTarget);
                 setupQueueTarget.m_Type = SetupTargetType.CurrentLocation;

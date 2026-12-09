@@ -62,7 +62,7 @@ namespace RealisticParking
         }
 
         // apply custom garage capacity based on household and worker count if enabled
-        private int ApplyCustomGarageCapacity(Entity buildingEntity, BuildingPropertyData buildingData) 
+        private int ApplyCustomGarageCapacity(Entity buildingEntity, BuildingPropertyData buildingData)
         {
             int capacity;
             if (enableParkingMinimums)
@@ -168,7 +168,13 @@ namespace RealisticParking
         public ComponentLookup<CurrentDistrict> m_CurrentDistrictData;
 
         [ReadOnly]
+        public ComponentLookup<CurrentOverlayDistrict> m_CurrentOverlayDistrictData;
+
+        [ReadOnly]
         public ComponentLookup<District> m_DistrictData;
+
+        [ReadOnly]
+        public ComponentLookup<OverlayDistrict> m_OverlayDistrictData;
 
         [ReadOnly]
         public ComponentLookup<Building> m_BuildingData;
@@ -391,128 +397,131 @@ namespace RealisticParking
         private void GetParkingStats(Owner owner, Game.Net.ParkingLane parkingLane, bool noRestriction, out Entity restriction, out ushort garageCapacity, out ushort fee, out ushort comfort, out bool disabled, out bool allowEnter, out bool allowExit)
         {
             restriction = Entity.Null;
-			garageCapacity = 0;
-			fee = 0;
-			comfort = 0;
-			disabled = false;
-			allowEnter = false;
-			allowExit = false;
-			Owner owner2 = owner;
-			Game.Prefabs.BuildingFlags buildingFlags = Game.Prefabs.BuildingFlags.RestrictedPedestrian | Game.Prefabs.BuildingFlags.RestrictedCar | Game.Prefabs.BuildingFlags.RestrictedParking | Game.Prefabs.BuildingFlags.RestrictedTrack;
-			Owner componentData;
-			while (m_OwnerData.TryGetComponent(owner2.m_Owner, out componentData))
-			{
-				if (m_BuildingData.HasComponent(owner2.m_Owner))
-				{
-					PrefabRef prefabRef = m_PrefabRefData[owner2.m_Owner];
-					buildingFlags &= m_PrefabBuildingData[prefabRef.m_Prefab].m_Flags;
-				}
-				owner2 = componentData;
-			}
-			if (m_BuildingData.HasComponent(owner2.m_Owner))
-			{
-				ParkingFacilityData parkingFacilityData = default(ParkingFacilityData);
-				bool flag = false;
-				PrefabRef prefabRef2 = m_PrefabRefData[owner2.m_Owner];
-				if (m_PrefabParkingFacilityData.HasComponent(prefabRef2.m_Prefab))
-				{
-					parkingFacilityData = m_PrefabParkingFacilityData[prefabRef2.m_Prefab];
-					flag = true;
-				}
-				if (m_InstalledUpgrades.TryGetBuffer(owner2.m_Owner, out var bufferData))
-				{
-					for (int i = 0; i < bufferData.Length; i++)
-					{
-						InstalledUpgrade installedUpgrade = bufferData[i];
-						if (!BuildingUtils.CheckOption(installedUpgrade, BuildingOption.Inactive))
-						{
-							PrefabRef prefabRef3 = m_PrefabRefData[installedUpgrade.m_Upgrade];
-							if (m_PrefabParkingFacilityData.HasComponent(prefabRef3.m_Prefab))
-							{
-								parkingFacilityData.Combine(m_PrefabParkingFacilityData[prefabRef3.m_Prefab]);
-								flag = true;
-							}
-						}
-					}
-				}
-				Entity entity = owner2.m_Owner;
-				if (m_AttachmentData.TryGetComponent(entity, out var componentData2) && componentData2.m_Attached != Entity.Null)
-				{
-					entity = componentData2.m_Attached;
-				}
-				if (m_PrefabRefData.TryGetComponent(entity, out var componentData3) && m_PrefabBuildingData.TryGetComponent(componentData3.m_Prefab, out var componentData4))
-				{
-					componentData4.m_Flags &= buildingFlags;
-					if (noRestriction || m_RoadData.HasComponent(owner.m_Owner))
-					{
-						componentData4.m_Flags &= ~(Game.Prefabs.BuildingFlags.RestrictedPedestrian | Game.Prefabs.BuildingFlags.RestrictedCar);
-					}
-					restriction = entity;
-					allowEnter = (componentData4.m_Flags & (Game.Prefabs.BuildingFlags.RestrictedPedestrian | Game.Prefabs.BuildingFlags.RestrictedCar)) == 0;
-					allowExit = (componentData4.m_Flags & Game.Prefabs.BuildingFlags.RestrictedParking) == 0;
-				}
-				if (m_PrefabRefData.TryGetComponent(owner.m_Owner, out var componentData5) && m_PrefabGeometryData.TryGetComponent(componentData5.m_Prefab, out var componentData6) && (componentData6.m_Flags & Game.Net.GeometryFlags.SubOwner) != 0)
-				{
-					restriction = Entity.Null;
-					allowEnter = false;
-					allowExit = false;
-				}
-				if (!flag)
-				{
-					parkingFacilityData.m_GarageMarkerCapacity = 2;
-					parkingFacilityData.m_ComfortFactor = 0.8f;
-					WorkplaceData componentData8;
-					if (m_PrefabBuildingPropertyData.TryGetComponent(prefabRef2.m_Prefab, out var componentData7))
-					{
+            garageCapacity = 0;
+            fee = 0;
+            comfort = 0;
+            disabled = false;
+            allowEnter = false;
+            allowExit = false;
+            Owner owner2 = owner;
+            Game.Prefabs.BuildingFlags buildingFlags = Game.Prefabs.BuildingFlags.RestrictedPedestrian | Game.Prefabs.BuildingFlags.RestrictedCar | Game.Prefabs.BuildingFlags.RestrictedParking | Game.Prefabs.BuildingFlags.RestrictedTrack;
+            Owner componentData;
+            while (m_OwnerData.TryGetComponent(owner2.m_Owner, out componentData))
+            {
+                if (m_BuildingData.HasComponent(owner2.m_Owner))
+                {
+                    PrefabRef prefabRef = m_PrefabRefData[owner2.m_Owner];
+                    buildingFlags &= m_PrefabBuildingData[prefabRef.m_Prefab].m_Flags;
+                }
+                owner2 = componentData;
+            }
+            if (m_BuildingData.HasComponent(owner2.m_Owner))
+            {
+                ParkingFacilityData parkingFacilityData = default(ParkingFacilityData);
+                bool flag = false;
+                PrefabRef prefabRef2 = m_PrefabRefData[owner2.m_Owner];
+                if (m_PrefabParkingFacilityData.HasComponent(prefabRef2.m_Prefab))
+                {
+                    parkingFacilityData = m_PrefabParkingFacilityData[prefabRef2.m_Prefab];
+                    flag = true;
+                }
+                if (m_InstalledUpgrades.TryGetBuffer(owner2.m_Owner, out var bufferData))
+                {
+                    for (int i = 0; i < bufferData.Length; i++)
+                    {
+                        InstalledUpgrade installedUpgrade = bufferData[i];
+                        if (!BuildingUtils.CheckOption(installedUpgrade, BuildingOption.Inactive))
+                        {
+                            PrefabRef prefabRef3 = m_PrefabRefData[installedUpgrade.m_Upgrade];
+                            if (m_PrefabParkingFacilityData.HasComponent(prefabRef3.m_Prefab))
+                            {
+                                parkingFacilityData.Combine(m_PrefabParkingFacilityData[prefabRef3.m_Prefab]);
+                                flag = true;
+                            }
+                        }
+                    }
+                }
+                Entity entity = owner2.m_Owner;
+                if (m_AttachmentData.TryGetComponent(entity, out var componentData2) && componentData2.m_Attached != Entity.Null)
+                {
+                    entity = componentData2.m_Attached;
+                }
+                if (m_PrefabRefData.TryGetComponent(entity, out var componentData3) && m_PrefabBuildingData.TryGetComponent(componentData3.m_Prefab, out var componentData4))
+                {
+                    componentData4.m_Flags &= buildingFlags;
+                    if (noRestriction || m_RoadData.HasComponent(owner.m_Owner))
+                    {
+                        componentData4.m_Flags &= ~(Game.Prefabs.BuildingFlags.RestrictedPedestrian | Game.Prefabs.BuildingFlags.RestrictedCar);
+                    }
+                    restriction = entity;
+                    allowEnter = (componentData4.m_Flags & (Game.Prefabs.BuildingFlags.RestrictedPedestrian | Game.Prefabs.BuildingFlags.RestrictedCar)) == 0;
+                    allowExit = (componentData4.m_Flags & Game.Prefabs.BuildingFlags.RestrictedParking) == 0;
+                }
+                if (m_PrefabRefData.TryGetComponent(owner.m_Owner, out var componentData5) && m_PrefabGeometryData.TryGetComponent(componentData5.m_Prefab, out var componentData6) && (componentData6.m_Flags & Game.Net.GeometryFlags.SubOwner) != 0)
+                {
+                    restriction = Entity.Null;
+                    allowEnter = false;
+                    allowExit = false;
+                }
+                if (!flag)
+                {
+                    parkingFacilityData.m_GarageMarkerCapacity = 2;
+                    parkingFacilityData.m_ComfortFactor = 0.8f;
+                    WorkplaceData componentData8;
+                    if (m_PrefabBuildingPropertyData.TryGetComponent(prefabRef2.m_Prefab, out var componentData7))
+                    {
 						parkingFacilityData.m_GarageMarkerCapacity = math.max(1, ApplyCustomGarageCapacity(entity, componentData7));
-					}
-					else if (m_PrefabWorkplaceData.TryGetComponent(prefabRef2.m_Prefab, out componentData8))
-					{
-						parkingFacilityData.m_GarageMarkerCapacity = math.max(2, componentData8.m_MaxWorkers / 20);
-					}
-				}
-				if (m_ParkingFacilityData.TryGetComponent(owner2.m_Owner, out var componentData9))
-				{
-					disabled = (componentData9.m_Flags & ParkingFacilityFlags.ParkingSpacesActive) == 0 && (parkingLane.m_Flags & ParkingLaneFlags.VirtualLane) == 0;
-					parkingFacilityData.m_ComfortFactor = componentData9.m_ComfortFactor;
-				}
-				garageCapacity = (ushort)math.clamp(parkingFacilityData.m_GarageMarkerCapacity, 0, 65535);
-				comfort = (ushort)math.clamp(Mathf.RoundToInt(parkingFacilityData.m_ComfortFactor * 65535f), 0, 65535);
-				fee = GetBuildingParkingFee(owner2.m_Owner);
-				return;
-			}
-			if (m_PrefabTransportStopData.TryGetComponent(owner2.m_Owner, out var componentData10))
-			{
-				comfort = (ushort)math.clamp(Mathf.RoundToInt(componentData10.m_ComfortFactor * 65535f), 0, 65535);
-			}
-			CurrentDistrict componentData12;
-			if (m_BorderDistrictData.TryGetComponent(owner.m_Owner, out var componentData11))
-			{
-				if ((parkingLane.m_Flags & ParkingLaneFlags.RightSide) != 0)
-				{
-					fee = GetDistrictParkingFee(componentData11.m_Right);
-				}
-				else
-				{
-					fee = GetDistrictParkingFee(componentData11.m_Left);
-				}
-			}
-			else if (m_CurrentDistrictData.TryGetComponent(owner2.m_Owner, out componentData12))
-			{
-				fee = GetDistrictParkingFee(componentData12.m_District);
-			}
+                    }
+                    else if (m_PrefabWorkplaceData.TryGetComponent(prefabRef2.m_Prefab, out componentData8))
+                    {
+                        parkingFacilityData.m_GarageMarkerCapacity = math.max(2, componentData8.m_MaxWorkers / 20);
+                    }
+                }
+                if (m_ParkingFacilityData.TryGetComponent(owner2.m_Owner, out var componentData9))
+                {
+                    disabled = (componentData9.m_Flags & ParkingFacilityFlags.ParkingSpacesActive) == 0 && (parkingLane.m_Flags & ParkingLaneFlags.VirtualLane) == 0;
+                    parkingFacilityData.m_ComfortFactor = componentData9.m_ComfortFactor;
+                }
+                garageCapacity = (ushort)math.clamp(parkingFacilityData.m_GarageMarkerCapacity, 0, 65535);
+                comfort = (ushort)math.clamp(Mathf.RoundToInt(parkingFacilityData.m_ComfortFactor * 65535f), 0, 65535);
+                fee = GetBuildingParkingFee(owner2.m_Owner);
+                return;
+            }
+            if (m_PrefabTransportStopData.TryGetComponent(owner2.m_Owner, out var componentData10))
+            {
+                comfort = (ushort)math.clamp(Mathf.RoundToInt(componentData10.m_ComfortFactor * 65535f), 0, 65535);
+            }
+            CurrentDistrict componentData12;
+            if (m_BorderDistrictData.TryGetComponent(owner.m_Owner, out var componentData11))
+            {
+                if ((parkingLane.m_Flags & ParkingLaneFlags.RightSide) != 0)
+                {
+                    fee = GetDistrictParkingFee(componentData11.m_Right, Entity.Null);
+                }
+                else
+                {
+                    fee = GetDistrictParkingFee(componentData11.m_Left, Entity.Null);
+                }
+            }
+            else if (m_CurrentDistrictData.TryGetComponent(owner2.m_Owner, out componentData12))
+            {
+                Entity overlayDistrict = (m_CurrentOverlayDistrictData.HasComponent(owner2.m_Owner) ? m_CurrentOverlayDistrictData[owner2.m_Owner].m_District : Entity.Null);
+                fee = GetDistrictParkingFee(componentData12.m_District, overlayDistrict);
+            }
         }
 
-        private ushort GetDistrictParkingFee(Entity district)
+        private ushort GetDistrictParkingFee(Entity district, Entity overlayDistrict)
         {
-            if (m_DistrictData.HasComponent(district) && AreaUtils.CheckOption(m_DistrictData[district], DistrictOption.PaidParking))
+            float value = 0f;
+            if (m_DistrictData.HasComponent(district) && AreaUtils.CheckOption(m_DistrictData[district], DistrictOption.PaidParking) && m_DistrictModifiers.HasBuffer(district))
             {
-                float value = 0f;
-                DynamicBuffer<DistrictModifier> modifiers = m_DistrictModifiers[district];
-                AreaUtils.ApplyModifier(ref value, modifiers, DistrictModifierType.ParkingFee);
-                return (ushort)math.clamp(Mathf.RoundToInt(value), 0, 65535);
+                AreaUtils.ApplyModifier(ref value, m_DistrictModifiers[district], DistrictModifierType.ParkingFee);
             }
-            return 0;
+            if (m_OverlayDistrictData.HasComponent(overlayDistrict) && AreaUtils.CheckOption(m_OverlayDistrictData[overlayDistrict], DistrictOption.PaidParking) && m_DistrictModifiers.HasBuffer(overlayDistrict))
+            {
+                AreaUtils.ApplyModifier(ref value, m_DistrictModifiers[overlayDistrict], DistrictModifierType.ParkingFee);
+            }
+            return (ushort)math.clamp(Mathf.RoundToInt(value), 0, 65535);
         }
 
         private ushort GetBuildingParkingFee(Entity building)
@@ -786,29 +795,29 @@ namespace RealisticParking
         }
 
         private struct CountVehiclesIterator : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
-		{
-			public Entity m_Lane;
+        {
+            public Entity m_Lane;
 
-			public Bounds3 m_Bounds;
+            public Bounds3 m_Bounds;
 
-			public int m_Result;
+            public int m_Result;
 
-			public ComponentLookup<ParkedCar> m_ParkedCarData;
+            public ComponentLookup<ParkedCar> m_ParkedCarData;
 
-			public ComponentLookup<Controller> m_ControllerData;
+            public ComponentLookup<Controller> m_ControllerData;
 
-			public bool Intersect(QuadTreeBoundsXZ bounds)
-			{
-				return MathUtils.Intersect(bounds.m_Bounds, m_Bounds);
-			}
+            public bool Intersect(QuadTreeBoundsXZ bounds)
+            {
+                return MathUtils.Intersect(bounds.m_Bounds, m_Bounds);
+            }
 
-			public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
-			{
-				if (MathUtils.Intersect(bounds.m_Bounds, m_Bounds) && (!m_ControllerData.TryGetComponent(entity, out var componentData) || !(componentData.m_Controller != entity)) && m_ParkedCarData.TryGetComponent(entity, out var componentData2) && componentData2.m_Lane == m_Lane)
-				{
-					m_Result++;
-				}
-			}
-		}
+            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
+            {
+                if (MathUtils.Intersect(bounds.m_Bounds, m_Bounds) && (!m_ControllerData.TryGetComponent(entity, out var componentData) || !(componentData.m_Controller != entity)) && m_ParkedCarData.TryGetComponent(entity, out var componentData2) && componentData2.m_Lane == m_Lane)
+                {
+                    m_Result++;
+                }
+            }
+        }
     }
 }
